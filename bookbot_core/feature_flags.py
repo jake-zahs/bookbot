@@ -6,16 +6,27 @@ and push-refresh support.
 from __future__ import annotations
 
 import asyncio
+import os
 import time
 from typing import Any
 
 from azure.appconfiguration import AzureAppConfigurationClient
-from azure.identity import DefaultAzureCredential
+from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
 
 from bookbot_core.config import get_settings
 from bookbot_core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+def _get_credential():
+    """Get credential targeting UAMI when AZURE_CLIENT_ID is set.
+    Uses ManagedIdentityCredential directly (not DefaultAzureCredential chain)
+    because DefaultAzureCredential is unreliable in Container Apps."""
+    client_id = os.getenv("AZURE_CLIENT_ID")
+    if client_id:
+        return ManagedIdentityCredential(client_id=client_id)
+    return DefaultAzureCredential()
 
 _FLAG_PREFIX = ".appconfig.featureflag/"
 _CONFIG_PREFIX = "bookbot:"
@@ -41,7 +52,7 @@ class FeatureFlagClient:
     @classmethod
     async def create(cls) -> FeatureFlagClient:
         settings = get_settings()
-        credential = DefaultAzureCredential()
+        credential = _get_credential()
         client = AzureAppConfigurationClient(
             base_url=settings.azure_app_config_endpoint,
             credential=credential,

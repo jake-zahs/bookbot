@@ -90,7 +90,7 @@ from typing import Any
 
 import azure.functions as func
 from azure.core.exceptions import ResourceNotFoundError
-from azure.identity.aio import DefaultAzureCredential
+from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
 from azure.servicebus import ServiceBusMessage
 from azure.servicebus.aio import ServiceBusClient
 from azure.storage.blob.aio import BlobServiceClient
@@ -148,6 +148,16 @@ _ALLOWED_CONTENT_TYPES = {
 }
 
 _SHARED_SECRET_ENV = "BOOKBOT_HTTP_INGEST_SHARED_SECRET"
+
+
+def _get_credential():
+    """Get credential targeting UAMI when AZURE_CLIENT_ID is set.
+    Uses ManagedIdentityCredential directly (not DefaultAzureCredential chain)
+    because DefaultAzureCredential is unreliable in Container Apps."""
+    client_id = os.getenv("AZURE_CLIENT_ID")
+    if client_id:
+        return ManagedIdentityCredential(client_id=client_id)
+    return DefaultAzureCredential()
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
@@ -620,7 +630,7 @@ async def _blob_exists(
     settings, sha256: str, filename: str, blob_path: str
 ) -> bool:
     account_url = _blob_account_url(settings)
-    async with DefaultAzureCredential() as credential:
+    async with _get_credential() as credential:
         async with BlobServiceClient(
             account_url=account_url, credential=credential
         ) as svc:
@@ -643,7 +653,7 @@ async def _upload_blob(
     settings, blob_path: str, content: bytes, content_type: str
 ) -> None:
     account_url = _blob_account_url(settings)
-    async with DefaultAzureCredential() as credential:
+    async with _get_credential() as credential:
         async with BlobServiceClient(
             account_url=account_url, credential=credential
         ) as svc:
@@ -668,7 +678,7 @@ async def _publish_to_service_bus(
         "document_id": str(document.document_id),
         "document": document.model_dump(mode="json"),
     }
-    async with DefaultAzureCredential() as credential:
+    async with _get_credential() as credential:
         async with ServiceBusClient(
             fully_qualified_namespace=settings.azure_service_bus_namespace,
             credential=credential,
@@ -699,7 +709,7 @@ async def _publish_to_review_queue(
         "details": details,
     }
     try:
-        async with DefaultAzureCredential() as credential:
+        async with _get_credential() as credential:
             async with ServiceBusClient(
                 fully_qualified_namespace=settings.azure_service_bus_namespace,
                 credential=credential,

@@ -46,6 +46,16 @@ logger = get_logger(__name__)
 _QBO_ACTIONS_QUEUE = "bookbot-qbo-actions"
 
 
+def _get_credential():
+    """Get credential targeting UAMI when AZURE_CLIENT_ID is set.
+    Uses ManagedIdentityCredential directly (not DefaultAzureCredential chain)
+    because DefaultAzureCredential is unreliable in Container Apps."""
+    client_id = os.getenv("AZURE_CLIENT_ID")
+    if client_id:
+        return ManagedIdentityCredential(client_id=client_id)
+    return DefaultAzureCredential()
+
+
 # ── 1. Service Bus trigger ─────────────────────────────────────────────────────
 
 async def receive_exception_sb(msg: func.ServiceBusMessage) -> None:
@@ -235,14 +245,7 @@ async def _publish_to_qbo_actions(
             "source": "exception_review",
         }
     )
-    # Use UAMI directly if AZURE_CLIENT_ID is set (avoids DefaultAzureCredential
-    # chain probes that can fail in Container Apps / Function App environments).
-    client_id = os.environ.get("AZURE_CLIENT_ID")
-    credential = (
-        ManagedIdentityCredential(client_id=client_id)
-        if client_id
-        else DefaultAzureCredential()
-    )
+    credential = _get_credential()
     try:
         async with ServiceBusClient(
             fully_qualified_namespace=namespace, credential=credential

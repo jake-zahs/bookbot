@@ -35,7 +35,7 @@ import os
 from collections.abc import Awaitable, Callable
 
 from azure.core.exceptions import ResourceExistsError
-from azure.identity.aio import DefaultAzureCredential
+from azure.identity.aio import DefaultAzureCredential, ManagedIdentityCredential
 from azure.storage.blob.aio import BlobServiceClient
 
 from bookbot_core.logging import get_logger
@@ -53,6 +53,16 @@ def _budget_container_name() -> str:
 
 def _blob_account_url(account_name: str) -> str:
     return f"https://{account_name}.blob.core.windows.net"
+
+
+def _get_credential():
+    """Get credential targeting UAMI when AZURE_CLIENT_ID is set.
+    Uses ManagedIdentityCredential directly (not DefaultAzureCredential chain)
+    because DefaultAzureCredential is unreliable in Container Apps."""
+    client_id = os.getenv("AZURE_CLIENT_ID")
+    if client_id:
+        return ManagedIdentityCredential(client_id=client_id)
+    return DefaultAzureCredential()
 
 
 def make_blob_counter(account_name: str) -> DailyCounter:
@@ -76,7 +86,7 @@ def make_blob_counter(account_name: str) -> DailyCounter:
 
     async def increment(date_str: str) -> int:
         blob_path = f"{date_str}.log"
-        async with DefaultAzureCredential() as credential:
+        async with _get_credential() as credential:
             async with BlobServiceClient(
                 account_url=account_url, credential=credential
             ) as svc:

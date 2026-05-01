@@ -9,9 +9,11 @@ from __future__ import annotations
 import hashlib
 from decimal import Decimal
 
+import os
+
 from azure.ai.formrecognizer import DocumentAnalysisClient
 from azure.core.credentials import AzureKeyCredential
-from azure.identity import DefaultAzureCredential
+from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
 
 from bookbot_core.logging import get_logger
 from bookbot_core.models import DocumentType, LineItem, NormalizedDocument
@@ -22,13 +24,22 @@ logger = get_logger(__name__)
 _DI_ENDPOINT_ENV = "AZURE_FORM_RECOGNIZER_ENDPOINT"
 
 
+def _get_credential():
+    """Get credential targeting UAMI when AZURE_CLIENT_ID is set.
+    Uses ManagedIdentityCredential directly (not DefaultAzureCredential chain)
+    because DefaultAzureCredential is unreliable in Container Apps."""
+    client_id = os.getenv("AZURE_CLIENT_ID")
+    if client_id:
+        return ManagedIdentityCredential(client_id=client_id)
+    return DefaultAzureCredential()
+
+
 def _get_client(endpoint: str) -> DocumentAnalysisClient:
     """Use Managed Identity in production; fallback to key credential for local dev."""
     try:
-        credential = DefaultAzureCredential()
+        credential = _get_credential()
         return DocumentAnalysisClient(endpoint=endpoint, credential=credential)
     except Exception:
-        import os
         key = os.getenv("AZURE_FORM_RECOGNIZER_KEY", "")
         return DocumentAnalysisClient(
             endpoint=endpoint, credential=AzureKeyCredential(key)
