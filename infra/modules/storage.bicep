@@ -1,6 +1,12 @@
 // modules/storage.bicep
+
+@description('Storage account resource name.')
 param accountName string
+
+@description('Azure region.')
 param location string
+
+@description('Environment name (dev, prod).')
 param env string
 
 resource storageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' = {

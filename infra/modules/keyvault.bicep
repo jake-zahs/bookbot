@@ -1,6 +1,12 @@
 // modules/keyvault.bicep
+
+@description('Key Vault resource name.')
 param name string
+
+@description('Azure region.')
 param location string
+
+@description('Environment name (dev, prod).')
 param env string
 
 @description('CIDR ranges allowed to reach the Key Vault directly (operator workstation IPs). Only honored in prod, where defaultAction=Deny — non-prod ignores it because defaultAction=Allow. Container Apps Jobs reach KV via the AzureServices bypass (Managed Identity), so they do not need an explicit rule. Container Apps are NOT VNet-integrated as of 2026-04, so publicNetworkAccess MUST stay Enabled for the orchestrator to reach KV; defense-in-depth is provided by Deny + AzureServices bypass + IP allowlist.')

@@ -1,6 +1,12 @@
 // modules/appconfig.bicep
+
+@description('App Configuration store resource name.')
 param configStoreName string
+
+@description('Azure region.')
 param location string
+
+@description('Environment name (dev, prod).')
 param env string
 
 resource appConfig 'Microsoft.AppConfiguration/configurationStores@2023-03-01' = {

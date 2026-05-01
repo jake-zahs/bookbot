@@ -14,8 +14,14 @@
 //   roadmap), and (c) the alternative — re-querying ``listKeys()`` from
 //   the parent template — duplicates the secret across more deployment
 //   logs, not fewer.
+
+@description('Log Analytics workspace resource name.')
 param workspaceName string
+
+@description('Azure region.')
 param location string
+
+@description('Environment name (dev, prod).')
 param env string
 
 resource workspace 'Microsoft.OperationalInsights/workspaces@2022-10-01' = {

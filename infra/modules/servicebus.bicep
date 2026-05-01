@@ -1,5 +1,9 @@
 // modules/servicebus.bicep
+
+@description('Service Bus namespace resource name.')
 param namespaceName string
+
+@description('Azure region.')
 param location string
 
 resource sbNamespace 'Microsoft.ServiceBus/namespaces@2022-10-01-preview' = {

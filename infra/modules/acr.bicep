@@ -1,5 +1,9 @@
 // modules/acr.bicep
+
+@description('Azure Container Registry name.')
 param registryName string
+
+@description('Azure region.')
 param location string
 
 resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' = {

@@ -1,7 +1,15 @@
 // modules/containerenv.bicep
+
+@description('Container Apps environment resource name.')
 param envName string
+
+@description('Azure region.')
 param location string
+
+@description('Log Analytics workspace resource ID.')
 param logAnalyticsWorkspaceId string
+
+@description('Log Analytics workspace shared key.')
 @secure()
 param logAnalyticsKey string
 

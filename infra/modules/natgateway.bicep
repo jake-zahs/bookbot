@@ -1,5 +1,9 @@
 // modules/natgateway.bicep
+
+@description('NAT Gateway resource name.')
 param name string
+
+@description('Azure region.')
 param location string
 
 resource publicIp 'Microsoft.Network/publicIPAddresses@2023-06-01' = {

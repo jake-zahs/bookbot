@@ -13,9 +13,17 @@
 // at cycle exit (see scripts/postgres_pause.sh) and "Start" at cycle
 // entry. The SKU choice here keeps idle cost low ($12–15/month) so the
 // pause-on-idle behavior is a nice-to-have rather than load-bearing.
+
+@description('PostgreSQL Flexible Server resource name.')
 param serverName string
+
+@description('Azure region.')
 param location string
+
+@description('Environment name (dev, prod).')
 param env string
+
+@description('Azure AD tenant ID for AAD authentication.')
 param tenantId string
 
 // SKU varies by environment. Production uses B1ms by default to keep the
