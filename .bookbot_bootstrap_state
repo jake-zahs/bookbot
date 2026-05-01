@@ -1,0 +1,14 @@
+prereqs
+config
+az_login
+infra_deploy
+managed_identity
+secrets
+python_env
+qbo_oauth
+graph_test
+db_migrations
+github_setup
+tests
+tests
+prompt_upload

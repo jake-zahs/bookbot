@@ -1,0 +1,20 @@
+{
+  "_comment": "Per-function folder for the SharePoint Drive ingestion trigger. Receives Microsoft Graph change notifications on a Drive subscription. authLevel is 'anonymous' because Graph notifications are authenticated via the clientState shared secret, not by Azure Functions key auth — see sharepoint_trigger.py for details.",
+  "scriptFile": "../sharepoint_trigger.py",
+  "entryPoint": "main",
+  "bindings": [
+    {
+      "authLevel": "anonymous",
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "methods": ["get", "post"],
+      "route": "ingest/sharepoint"
+    },
+    {
+      "type": "http",
+      "direction": "out",
+      "name": "$return"
+    }
+  ]
+}

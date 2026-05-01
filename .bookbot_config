@@ -1,0 +1,11 @@
+ENV=prod
+NAMING_PREFIX=forgepromo
+AZURE_LOCATION=eastus2
+ALERT_EMAIL=jhebert@forgepromo.com
+SUBSCRIPTION_ID=59a9884b-cd7b-4251-abc1-966343b10e26
+TENANT_ID=86e0f21d-b668-43f5-85f8-b2b2fbcfcee4
+DEPLOY_NAME=bookbot-bootstrap-20260425010513
+CAE_PRINCIPAL=b5d2dffe-9dad-42d3-a3ad-18e88ba47a11
+QBO_CLIENT_ID_PLAIN=ABYNVK71JOMjglIFo0wfTXmcGzmh2EdvHxKV5RZ9d3eYzom6mb
+GRAPH_CLIENT_ID=6ba25821-4219-45cf-9e4f-45fe9f57c0f0
+KV_URL=https://kv-forgepromo-prod.vault.azure.net/

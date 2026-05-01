@@ -1,0 +1,59 @@
+{
+  "_comment": "Mocks the two Graph payloads bookbot_ingestion/outlook_trigger.py touches: `notification` is the body of the POST to /api/ingest/outlook (Graph change-notification webhook). `message` and `attachments` are the GET responses the trigger then fetches from https://graph.microsoft.com/v1.0/{resource}. Use `message.from.emailAddress.address` to verify allowlist behaviour.",
+  "notification": {
+    "value": [
+      {
+        "subscriptionId": "11111111-2222-3333-4444-555555555555",
+        "subscriptionExpirationDateTime": "2026-05-05T00:00:00Z",
+        "changeType": "created",
+        "resource": "Users/AAMkAGE1MWNkM2VkLTk5N2YtNDlj/Messages/AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_simple",
+        "resourceData": {
+          "@odata.type": "#Microsoft.Graph.Message",
+          "@odata.id": "Users/AAMkAGE1MWNkM2VkLTk5N2YtNDlj/Messages/AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_simple",
+          "id": "AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_simple"
+        },
+        "clientState": "REPLACE_WITH_BOOKBOT_GRAPH_CLIENT_STATE",
+        "tenantId": "00000000-0000-0000-0000-000000000000"
+      }
+    ]
+  },
+  "message": {
+    "id": "AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_simple",
+    "subject": "April invoice - Beehive Coffee Roasters",
+    "from": {
+      "emailAddress": {
+        "name": "Vendor Billing",
+        "address": "vendor-billing@example.com"
+      }
+    },
+    "toRecipients": [
+      {
+        "emailAddress": {
+          "name": "BookBot Inbox",
+          "address": "bookbot-inbox@forgepromo.com"
+        }
+      }
+    ],
+    "hasAttachments": true,
+    "receivedDateTime": "2026-04-28T14:02:11Z",
+    "internetMessageHeaders": [
+      {
+        "name": "Authentication-Results",
+        "value": "spf=pass; dkim=pass"
+      }
+    ]
+  },
+  "attachments": {
+    "value": [
+      {
+        "@odata.type": "#microsoft.graph.fileAttachment",
+        "id": "AAMkAGI201-simple-vendor-invoice_att",
+        "name": "01-simple-vendor-invoice.pdf",
+        "contentType": "application/pdf",
+        "size": 2486,
+        "isInline": false,
+        "contentBytes": "JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSIC9GMiAzIDAgUiAvRjMgNCAwIFIKPj4KZW5kb2JqCjIgMCBvYmoKPDwKL0Jhc2VGb250IC9IZWx2ZXRpY2EgL0VuY29kaW5nIC9XaW5BbnNpRW5jb2RpbmcgL05hbWUgL0YxIC9TdWJ0eXBlIC9UeXBlMSAvVHlwZSAvRm9udAo+PgplbmRvYmoKMyAwIG9iago8PAovQmFzZUZvbnQgL0hlbHZldGljYS1Cb2xkIC9FbmNvZGluZyAvV2luQW5zaUVuY29kaW5nIC9OYW1lIC9GMiAvU3VidHlwZSAvVHlwZTEgL1R5cGUgL0ZvbnQKPj4KZW5kb2JqCjQgMCBvYmoKPDwKL0Jhc2VGb250IC9IZWx2ZXRpY2EtT2JsaXF1ZSAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjMgL1N1YnR5cGUgL1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iago1IDAgb2JqCjw8Ci9Db250ZW50cyA5IDAgUiAvTWVkaWFCb3ggWyAwIDAgNjEyIDc5MiBdIC9QYXJlbnQgOCAwIFIgL1Jlc291cmNlcyA8PAovRm9udCAxIDAgUiAvUHJvY1NldCBbIC9QREYgL1RleHQgL0ltYWdlQiAvSW1hZ2VDIC9JbWFnZUkgXQo+PiAvUm90YXRlIDAgL1RyYW5zIDw8Cgo+PiAKICAvVHlwZSAvUGFnZQo+PgplbmRvYmoKNiAwIG9iago8PAovUGFnZU1vZGUgL1VzZU5vbmUgL1BhZ2VzIDggMCBSIC9UeXBlIC9DYXRhbG9nCj4+CmVuZG9iago3IDAgb2JqCjw8Ci9BdXRob3IgKGFub255bW91cykgL0NyZWF0aW9uRGF0ZSAoRDoyMDI2MDQyODA1MDI0NiswMCcwMCcpIC9DcmVhdG9yIChhbm9ueW1vdXMpIC9LZXl3b3JkcyAoKSAvTW9kRGF0ZSAoRDoyMDI2MDQyODA1MDI0NiswMCcwMCcpIC9Qcm9kdWNlciAoUmVwb3J0TGFiIFBERiBMaWJyYXJ5IC0gXChvcGVuc291cmNlXCkpIAogIC9TdWJqZWN0ICh1bnNwZWNpZmllZCkgL1RpdGxlICh1bnRpdGxlZCkgL1RyYXBwZWQgL0ZhbHNlCj4+CmVuZG9iago4IDAgb2JqCjw8Ci9Db3VudCAxIC9LaWRzIFsgNSAwIFIgXSAvVHlwZSAvUGFnZXMKPj4KZW5kb2JqCjkgMCBvYmoKPDwKL0ZpbHRlciBbIC9BU0NJSTg1RGVjb2RlIC9GbGF0ZURlY29kZSBdIC9MZW5ndGggOTU2Cj4+CnN0cmVhbQpHYXQlIT51MEs3JjpFck09UXFkTyZHOCZEbTVSM0tqWzRmVko+OyhKaT9gMy8yRmVbXDF1W1o1XlEkXj4uO2FyPVA9QlwtQjZWQV1OPDlrWk5yOiREISFXSyVcOG9BbiZCKkxHX0JIRj9iRmhARUwjRCZiYT0iWTBkMm8mKkVSZVFcQ1BcJHUoa2ooMGY1YFFRUUBtOzYiNHMpVDNpKTtVNWYtbjVMQkZaVmFkXCQrJz89Om9LKmdecGNLQFwvci5YJ1IpLzYuR1tPU2AxLVg5RTIhYC0kTSlmZjlCcmpmWCleWUltYGQjSzRnLnNJOHRJWTVLNDZfQUQ8QS4pMGJHVTchMEVZS2FIQi45XmBqOlhHSzBcaTUzNkA0VG9dJD1gTygyc3IkVF9iSGRTQThWN01FQCZGYSVFX0BYdWY4KDFzJSgvVVk8S15hU0pGIUhUNkBIb2dlbzMqWCl0Yz4+I2VVMCpMRzAuaVZrNmYhO0dQNTEwLDhSMlA1Kz5vWTQ6JUpPOjNqR1ZqMkQicTBPNmkzSF9CWmFja0pfakc2JlZiWiNaQC09Rz9hNTItZkBsLEptKi9NOz9cRitzaC1HWEJuMEZ0YF5GNDtYNU51THM+PCpSNCciYkVwM2ghallSdE5ZJkNuY2RUIXFBOy1XXW1UPDMnbyMpUy0hYmY+YjlUbSg+blFmKCs0J1JyNDlsVTRXaWUtQ1FZIWNVSm1GJ19KUCkrL2lyXXQxSV00ZHFkWXArRTFgb3EqPWZSaFRjPCcqMUsubyk9JDNaJFRjWzswZSd0MDMrcnQ4bCsvMERbQmBxOW1KYGpwWFZPVkU9VWNLR1orKkZPVDRYLC89YSNlcnA6PzRKI0pSakdeL3FvNlRcVjtsQltdbENnJz8hOCFFLyl1KDErXTM7J09mX0NgaUclLUlWNnJcaD02O15CTStXXzJALzNmLlpaOlJyVjxCSiJqUkEoJDlHK2Y8IiJZRU1RR1U6Ulg5ZWRYNzA5bDhuJEBvV0ZJZWVxbVdbR10sUFwoPWhaQWVkTDpAT104QyZdVGo1I00lVHE3X2xEKiNicGJqZS1yMkpTMUdmXTVPVDpqYnM8Y1o8KVdzYGtxSls7WDlyUll1aDNtMTZkbDduPTw7NCpFXEEuVS1ASGlMKzYpZWctYDZfJ1ppST5qcTNOMiknNSVsUDYuXSU9LDQ8PkZaVlovLVBGIWFDXVZXWztOJDFzQjk2QDdsPk0/OU5AY2InQjA3cTdONyVITishSkFfXTl+PmVuZHN0cmVhbQplbmRvYmoKeHJlZgowIDEwCjAwMDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDA2MSAwMDAwMCBuIAowMDAwMDAwMTEyIDAwMDAwIG4gCjAwMDAwMDAyMTkgMDAwMDAgbiAKMDAwMDAwMDMzMSAwMDAwMCBuIAowMDAwMDAwNDQ2IDAwMDAwIG4gCjAwMDAwMDA2MzkgMDAwMDAgbiAKMDAwMDAwMDcwNyAwMDAwMCBuIAowMDAwMDAwOTY4IDAwMDAwIG4gCjAwMDAwMDEwMjcgMDAwMDAgbiAKdHJhaWxlcgo8PAovSUQgCls8ODI0YTE4NTliZDM1NGQxZGU1NzE5NmVhMDJkMDJhOWM+PDgyNGExODU5YmQzNTRkMWRlNTcxOTZlYTAyZDAyYTljPl0KJSBSZXBvcnRMYWIgZ2VuZXJhdGVkIFBERiBkb2N1bWVudCAtLSBkaWdlc3QgKG9wZW5zb3VyY2UpCgovSW5mbyA3IDAgUgovUm9vdCA2IDAgUgovU2l6ZSAxMAo+PgpzdGFydHhyZWYKMjA3MwolJUVPRgo="
+      }
+    ]
+  }
+}

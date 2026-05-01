@@ -1,0 +1,64 @@
+# Python virtualenvs and caches
+.venv
+.venv-*
+venv
+env
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Build / packaging
+build
+dist
+*.egg-info
+
+# Source control / CI
+.git
+.gitignore
+.github
+
+# OneDrive / Windows / editor artifacts
+desktop.ini
+Thumbs.db
+.DS_Store
+*.swp
+*.bak
+*.tmp
+.idea
+.vscode
+
+# Modules NOT needed by the orchestrator image
+# (orchestrator only imports bookbot_core and itself; the Dockerfile
+# COPYs only pyproject.toml, bookbot_core, bookbot_orchestrator,
+# migrations, and alembic.ini — everything else is bloat for the build
+# context and should not be uploaded to ACR.)
+bookbot_exception_app
+bookbot_ingestion
+bookbot_qbo
+bookbot_recon
+tests
+docs
+infra
+scripts
+
+# Node (only the exception app uses it, already ignored above)
+node_modules
+
+# Logs and local data
+*.log
+logs
+
+# Local secrets / dev overrides
+.env
+.env.*
+!*.example
+
+# Markdown / docs at root (not needed inside the image)
+README.md
+*.md

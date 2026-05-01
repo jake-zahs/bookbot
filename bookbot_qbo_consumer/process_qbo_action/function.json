@@ -1,0 +1,16 @@
+{
+  "_comment": "Service Bus trigger: reads from bookbot-qbo-actions queue and dispatches to QBO adapters.",
+  "scriptFile": "../qbo_actions_consumer.py",
+  "entryPoint": "process_qbo_action",
+  "bindings": [
+    {
+      "type": "serviceBusTrigger",
+      "direction": "in",
+      "name": "msg",
+      "queueName": "%BOOKBOT_QBO_ACTIONS_QUEUE_NAME%",
+      "connection": "BOOKBOT_SERVICE_BUS_CONNECTION",
+      "autoComplete": false,
+      "isSessionsEnabled": false
+    }
+  ]
+}

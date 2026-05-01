@@ -1,0 +1,19 @@
+{
+  "scriptFile": "outlook_trigger.py",
+  "entryPoint": "main",
+  "bindings": [
+    {
+      "authLevel": "function",
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "methods": ["get", "post"],
+      "route": "ingest/outlook"
+    },
+    {
+      "type": "http",
+      "direction": "out",
+      "name": "$return"
+    }
+  ]
+}

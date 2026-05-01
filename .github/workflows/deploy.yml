@@ -1,0 +1,196 @@
+name: Deploy
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: "Target environment"
+        required: true
+        default: "prod"
+        type: choice
+        options: ["dev", "staging", "prod"]
+      dry_run:
+        description: "Deploy in dry-run mode (batchDryRun=true)"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write   # required for OIDC federated login
+
+# Only one deploy runs at a time; a new push cancels an in-progress one.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+# Force all JavaScript actions to run on Node.js 24 ahead of the June 2026
+# GitHub runner default flip. Actions targeting Node 20 (azure/login@v2) will
+# log an informational warning but run correctly; once those actions ship
+# Node-24-native releases the warning will disappear.
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+jobs:
+  build-and-push:
+    name: Build & Push All Service Images
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+
+    outputs:
+      image_tag: ${{ github.sha }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Log in to ACR
+        run: az acr login --name ${{ secrets.ACR_LOGIN_SERVER }}
+
+      # ── Orchestrator (Container Apps Job) ──────────────────────────────────
+      - name: Build orchestrator image
+        run: |
+          docker build \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-orchestrator:${{ github.sha }} \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-orchestrator:latest \
+            -f bookbot_orchestrator/Dockerfile \
+            .
+
+      - name: Push orchestrator image
+        run: |
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-orchestrator:${{ github.sha }}
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-orchestrator:latest
+
+      # ── QBO Actions Consumer (Azure Function) ─────────────────────────────
+      - name: Build qbo-consumer image
+        run: |
+          docker build \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-qbo-consumer:${{ github.sha }} \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-qbo-consumer:latest \
+            -f bookbot_qbo_consumer/Dockerfile \
+            .
+
+      - name: Push qbo-consumer image
+        run: |
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-qbo-consumer:${{ github.sha }}
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-qbo-consumer:latest
+
+      # ── Exception Review API (Azure Function) ─────────────────────────────
+      - name: Build exception-api image
+        run: |
+          docker build \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-exception-api:${{ github.sha }} \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-exception-api:latest \
+            -f bookbot_exception_api/Dockerfile \
+            .
+
+      - name: Push exception-api image
+        run: |
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-exception-api:${{ github.sha }}
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-exception-api:latest
+
+      # ── Ingestion (Azure Function) ─────────────────────────────────────────
+      - name: Build ingestion image
+        run: |
+          docker build \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-ingestion:${{ github.sha }} \
+            -t ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-ingestion:latest \
+            -f bookbot_ingestion/Dockerfile \
+            .
+
+      - name: Push ingestion image
+        run: |
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-ingestion:${{ github.sha }}
+          docker push ${{ secrets.ACR_LOGIN_SERVER }}/bookbot-ingestion:latest
+
+  deploy-infra:
+    name: Deploy Infrastructure
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+
+    env:
+      TARGET_ENV: ${{ github.event.inputs.env || 'prod' }}
+      BATCH_DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Azure login (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Bicep CLI
+        run: az bicep install
+
+      - name: Deploy Bicep (subscription scope)
+        run: |
+          # ── Postgres: skip module if server already exists ──────────────────
+          # psql-kyf5qr-bookbot-prod lives in eastus, which is now offer-
+          # restricted for both new Flexible Server creates AND location-
+          # changing updates. Strategy: if the server already exists, pass
+          # skipPostgresqlDeploy=true so Bicep skips the module entirely and
+          # computes all server references from its deterministic naming var.
+          # On a brand-new deploy (no server yet), create in eastus2.
+          #
+          # Use az resource list (core ARM REST, no extension) instead of
+          # az postgres flexible-server list whose JMESPath starts_with()
+          # filter fails silently on some runner versions, returning 0
+          # even when the server exists and triggering a spurious create attempt.
+          PG_COUNT=$(az resource list \
+            --resource-group "rg-bookbot-${TARGET_ENV}" \
+            --resource-type "Microsoft.DBforPostgreSQL/flexibleServers" \
+            --query 'length(@)' \
+            -o tsv 2>/dev/null || echo "0")
+          PG_COUNT=${PG_COUNT:-0}
+          echo "Postgres Flexible Servers in rg-bookbot-${TARGET_ENV}: ${PG_COUNT}"
+
+          BICEP_PARAMS=(
+            "env=${TARGET_ENV}"
+            "deployApps=true"
+            "orchestratorImageTag=${{ github.sha }}"
+            "batchDryRun=${BATCH_DRY_RUN}"
+          )
+          if [ "$PG_COUNT" -gt 0 ]; then
+            echo "Postgres server already exists → skipPostgresqlDeploy=true"
+            BICEP_PARAMS+=("skipPostgresqlDeploy=true")
+          else
+            echo "No Postgres server found → will create in eastus2"
+            BICEP_PARAMS+=("skipPostgresqlDeploy=false" "postgresqlLocation=eastus2")
+          fi
+
+          # NOTE: --location eastus is intentional here. It sets where the ARM
+          # subscription-scope deployment RECORD is stored (not where resources
+          # are created — that's controlled by the Bicep `location` param which
+          # defaults to deployment().location = eastus). All existing prod
+          # resources live in eastus; changing this would cause InvalidResourceLocation
+          # for every resource on the next run. New environments should use eastus2.
+          az deployment sub create \
+            --name "bookbot-${TARGET_ENV}-${{ github.run_number }}" \
+            --location eastus \
+            --template-file infra/main.bicep \
+            --parameters "${BICEP_PARAMS[@]}"
+
+      - name: Deploy Function Apps (qbo-consumer, exception-api, ingestion)
+        env:
+          IMAGE_TAG: ${{ github.sha }}
+          RG: rg-bookbot-${{ env.TARGET_ENV }}
+          BOOKBOT_QBO_REALM_ID: ${{ secrets.BOOKBOT_QBO_REALM_ID }}
+          BOOKBOT_QBO_CLIENT_ID: ${{ secrets.BOOKBOT_QBO_CLIENT_ID }}
+          BOOKBOT_QBO_CLIENT_SECRET: ${{ secrets.BOOKBOT_QBO_CLIENT_SECRET }}
+        run: |
+          chmod +x scripts/deploy_function_apps.sh
+          ./scripts/deploy_function_apps.sh

@@ -1,0 +1,20 @@
+{
+  "_comment": "Per-function folder for the CSV (bank-statement) ingestion trigger. Same routing rationale as http_ingest/.",
+  "scriptFile": "../csv_trigger.py",
+  "entryPoint": "main",
+  "bindings": [
+    {
+      "authLevel": "function",
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "methods": ["post"],
+      "route": "ingest/csv"
+    },
+    {
+      "type": "http",
+      "direction": "out",
+      "name": "$return"
+    }
+  ]
+}

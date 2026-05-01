@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.venv-*/
+.mypy_cache/
+dist/
+build/
+.coverage
+coverage.xml
+*.egg
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Azure
+*.publishsettings
+local.settings.json
+
+# Secrets — NEVER commit these
+*refresh_token*
+*access_token*
+*.pem
+*.key
+*.pfx
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test artifacts
+.pytest_cache/
+htmlcov/

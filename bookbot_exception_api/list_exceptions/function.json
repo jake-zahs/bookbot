@@ -1,0 +1,20 @@
+{
+  "_comment": "HTTP trigger: GET /api/exceptions — returns pending exceptions for the React review UI.",
+  "scriptFile": "../exceptions_api.py",
+  "entryPoint": "list_exceptions_http",
+  "bindings": [
+    {
+      "authLevel": "anonymous",
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "methods": ["get", "options"],
+      "route": "exceptions"
+    },
+    {
+      "type": "http",
+      "direction": "out",
+      "name": "$return"
+    }
+  ]
+}

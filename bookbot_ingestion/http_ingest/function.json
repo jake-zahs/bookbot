@@ -1,0 +1,20 @@
+{
+  "_comment": "Per-function folder for the HTTP-upload ingestion trigger. The Outlook trigger currently lives at the package root (bookbot_ingestion/function.json -> outlook_trigger.py) for legacy reasons. New triggers go in their own subfolder so each function is independently configurable. scriptFile path is relative to this function.json — '../http_trigger.py' targets the module sibling to outlook_trigger.py.",
+  "scriptFile": "../http_trigger.py",
+  "entryPoint": "main",
+  "bindings": [
+    {
+      "authLevel": "function",
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "methods": ["post"],
+      "route": "ingest/http"
+    },
+    {
+      "type": "http",
+      "direction": "out",
+      "name": "$return"
+    }
+  ]
+}

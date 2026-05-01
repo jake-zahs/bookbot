@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BookBot Exception Review — Forge Promo</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <style>
+    :root {
+      --navy: #1a2744;
+      --blue-dark: #1F4E79; --blue-mid: #2E75B6; --blue-light: #D6E4F0;
+      --green: #1a7a3c; --green-light: #d4edda;
+      --orange: #C55A11; --orange-light: #FCE4D6;
+      --red: #C00000; --red-light: #FCEAEA;
+      --yellow: #9a6c00; --yellow-light: #fff3cd;
+      --gray-100: #F7F7F7; --gray-200: #EFEFEF; --gray-400: #BFBFBF;
+      --gray-600: #6B6B6B; --gray-900: #1A1A1A;
+      --radius: 8px; --shadow: 0 2px 8px rgba(0,0,0,0.08);
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--gray-100);
+      color: var(--gray-900);
+    }
+    button { cursor: pointer; font-family: var(--font); border: none; }
+    input, textarea { font-family: var(--font); }
+
+    /* Toast notification */
+    @keyframes slideInDown {
+      from { transform: translateY(-60px); opacity: 0; }
+      to   { transform: translateY(0);     opacity: 1; }
+    }
+    @keyframes fadeOut {
+      from { opacity: 1; }
+      to   { opacity: 0; }
+    }
+    .toast {
+      position: fixed; top: 70px; left: 50%; transform: translateX(-50%);
+      padding: 12px 28px; border-radius: 999px; font-weight: 700; font-size: 14px;
+      z-index: 10000; box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+      animation: slideInDown 0.25s ease forwards;
+      pointer-events: none;
+    }
+    .toast.fade-out { animation: fadeOut 0.4s ease forwards; }
+    .toast.approved { background: var(--green); color: #fff; }
+    .toast.rejected { background: var(--red); color: #fff; }
+
+    /* Confidence bar */
+    .conf-bar-track {
+      height: 6px; border-radius: 3px; background: var(--gray-200);
+      overflow: hidden; margin-top: 4px;
+    }
+    .conf-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+
+    /* Card left border */
+    .exc-card-pending  { border-left: 4px solid #f59e0b; }
+    .exc-card-approved { border-left: 4px solid var(--green); }
+    .exc-card-rejected { border-left: 4px solid var(--red); }
+
+    /* Table row hover */
+    tbody tr:hover { background: #eef4fb !important; }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ── API configuration ─────────────────────────────────────────────────────────
+const API_BASE = (
+  window.BOOKBOT_EXCEPTION_API || "https://func-bookbot-exception-api.agreeableflower-3336bfb0.eastus.azurecontainerapps.io"
+).replace(/\/$/, "");
+
+const _funcKey = () => localStorage.getItem("bookbot_func_key") || "";
+const _authHeaders = () => ({
+  "Content-Type": "application/json",
+  ...((_funcKey()) ? { "x-functions-key": _funcKey() } : {}),
+});
+
+// ── Forge Promo realistic mock data ───────────────────────────────────────────
+const MOCK_EXCEPTIONS = [
+  {
+    id: "e1a2b3c4-0001",
+    task_id: "t1a2b3c4-0001",
+    document_type: "Bill",
+    vendor: "Stouse LLC",
+    amount: 2847.50,
+    confidence: 0.61,
+    reason: "Vendor name partial match only (61%). Multiple possible vendors found.",
+    invoice_number: "STL-2024-08821",
+    document_date: "2024-04-18",
+    age_minutes: 47,
+    status: "pending",
+    account_suggestion: "Office Supplies",
+    proposed_action: {
+      action_type: "CREATE",
+      entity_type: "BILL",
+      payload: {
+        VendorRef: { value: null, name: "Stouse LLC" },
+        TxnDate: "2024-04-18",
+        DueDate: "2024-05-18",
+        Line: [{
+          Amount: 2847.50,
+          DetailType: "AccountBasedExpenseLineDetail",
+          AccountBasedExpenseLineDetail: {
+            AccountRef: { value: "45", name: "Office Supplies" }
+          }
+        }]
+      }
+    },
+    reasoning: "Vendor 'Stouse LLC' has a partial match to 'Stouse Inc.' (vendor ID 112, score 61%) " +
+      "and 'Stouse Printing' (vendor ID 89, score 58%). Cannot determine correct vendor with " +
+      "confidence. Amount $2,847.50 maps clearly to Office Supplies expense account."
+  },
+  {
+    id: "e1a2b3c4-0002",
+    task_id: "t1a2b3c4-0002",
+    document_type: "Bill",
+    vendor: "4imprint",
+    amount: 15200.00,
+    confidence: 0.94,
+    reason: "Transaction amount $15,200.00 exceeds high-value threshold of $5,000. Human approval required.",
+    invoice_number: "4IMP-2024-0542",
+    document_date: "2024-04-17",
+    age_minutes: 132,
+    status: "pending",
+    account_suggestion: "COGS - Merchandise",
+    proposed_action: {
+      action_type: "CREATE",
+      entity_type: "BILL",
+      payload: {
+        VendorRef: { value: "45", name: "4imprint" },
+        TxnDate: "2024-04-17",
+        DueDate: "2024-05-17",
+        Line: [{
+          Amount: 15200.00,
+          DetailType: "AccountBasedExpenseLineDetail",
+          AccountBasedExpenseLineDetail: {
+            AccountRef: { value: "51", name: "COGS - Merchandise" }
+          }
+        }]
+      }
+    },
+    reasoning: "Vendor '4imprint' matches known vendor ID 45 with 97% confidence. " +
+      "Invoice 4IMP-2024-0542 not found in recent history (no duplicate). " +
+      "Amount $15,200.00 maps correctly to COGS - Merchandise. " +
+      "Routed for human approval due to high-value threshold."
+  },
+  {
+    id: "e1a2b3c4-0003",
+    task_id: "t1a2b3c4-0003",
+    document_type: "Receipt",
+    vendor: "UPS Store",
+    amount: 342.18,
+    confidence: 0.28,
+    reason: "Confidence score 0.28 is below threshold 0.85. Expense category ambiguous.",
+    invoice_number: null,
+    document_date: "2024-04-16",
+    age_minutes: 8,
+    status: "pending",
+    account_suggestion: "Shipping & Freight",
+    proposed_action: {
+      action_type: "CREATE",
+      entity_type: "EXPENSE",
+      payload: {
+        PaymentType: "CreditCard",
+        TxnDate: "2024-04-16",
+        Line: [{ Amount: 342.18 }]
+      }
+    },
+    reasoning: "Receipt image quality is low. Merchant name partially obscured, reading as 'UPS Stor...' " +
+      "— partial match to UPS Store (score 72%) but category cannot be determined. " +
+      "Amount $342.18 could map to Shipping or Office Supplies. Requesting full human review."
+  },
+  {
+    id: "e1a2b3c4-0004",
+    task_id: "t1a2b3c4-0004",
+    document_type: "Invoice",
+    vendor: null,
+    customer: "Riverside School District",
+    amount: 8750.00,
+    confidence: 0.91,
+    reason: "Transaction amount $8,750.00 exceeds high-value threshold of $5,000. Human approval required.",
+    invoice_number: "FP-2024-1187",
+    document_date: "2024-04-15",
+    age_minutes: 215,
+    status: "pending",
+    account_suggestion: "Revenue - Custom Merchandise",
+    proposed_action: {
+      action_type: "CREATE",
+      entity_type: "INVOICE",
+      payload: {
+        CustomerRef: { value: "223", name: "Riverside School District" },
+        TxnDate: "2024-04-15",
+        DueDate: "2024-05-15",
+        Line: [{
+          Amount: 8750.00,
+          DetailType: "SalesItemLineDetail",
+          SalesItemLineDetail: {
+            ItemRef: { value: "12", name: "Custom Branded Merchandise" },
+            Qty: 1, UnitPrice: 8750.00
+          }
+        }]
+      }
+    },
+    reasoning: "Customer 'Riverside School District' matched with 99% confidence (ID 223). " +
+      "Invoice FP-2024-1187 not in recent history. Net 30 terms applied. " +
+      "Routed for approval due to high value."
+  },
+  {
+    id: "e1a2b3c4-0005",
+    task_id: "t1a2b3c4-0005",
+    document_type: "Bill",
+    vendor: "SanMar",
+    amount: 6320.00,
+    confidence: 0.88,
+    reason: "Amount $6,320.00 exceeds high-value threshold. Vendor matched at 88% — slight name variation.",
+    invoice_number: "SAN-2024-39201",
+    document_date: "2024-04-19",
+    age_minutes: 22,
+    status: "pending",
+    account_suggestion: "COGS - Merchandise",
+    proposed_action: {
+      action_type: "CREATE",
+      entity_type: "BILL",
+      payload: {
+        VendorRef: { value: "78", name: "SanMar" },
+        TxnDate: "2024-04-19",
+        DueDate: "2024-05-19",
+        Line: [{
+          Amount: 6320.00,
+          DetailType: "AccountBasedExpenseLineDetail",
+          AccountBasedExpenseLineDetail: {
+            AccountRef: { value: "51", name: "COGS - Merchandise" }
+          }
+        }]
+      }
+    },
+    reasoning: "Vendor 'SanMar' matched to QBO vendor 'Sanmar Corporation' (ID 78) with 88% score. " +
+      "Invoice SAN-2024-39201 is unique in system. Amount $6,320.00 correctly categorized as COGS. " +
+      "Routed for approval due to amount threshold."
+  },
+  {
+    id: "e1a2b3c4-0006",
+    task_id: "t1a2b3c4-0006",
+    document_type: "Receipt",
+    vendor: "Amazon Business",
+    amount: 489.37,
+    confidence: 0.74,
+    reason: "Multiple possible expense accounts for Amazon Business purchase. Category ambiguous.",
+    invoice_number: "AMZ-112-8842201",
+    document_date: "2024-04-20",
+    age_minutes: 5,
+    status: "pending",
+    account_suggestion: "Office Supplies",
+    proposed_action: {
+      action_type: "CREATE",
+      entity_type: "EXPENSE",
+      payload: {
+        VendorRef: { value: "102", name: "Amazon Business" },
+        PaymentType: "CreditCard",
+        TxnDate: "2024-04-20",
+        Line: [{ Amount: 489.37 }]
+      }
+    },
+    reasoning: "Amazon Business receipt totaling $489.37 contains mixed line items: " +
+      "office supplies ($210), computer accessories ($189), and a shipping supply item ($90.37). " +
+      "Cannot auto-split across accounts without confirmation. Vendor match is 99% confident."
+  },
+];
+
+// ── Colour / label helpers ─────────────────────────────────────────────────────
+const confColor  = (c) => c >= 0.80 ? "var(--green)" : c >= 0.65 ? "var(--yellow)" : "var(--red)";
+const confBg     = (c) => c >= 0.80 ? "var(--green-light)" : c >= 0.65 ? "var(--yellow-light)" : "var(--red-light)";
+const confLabel  = (c) => c >= 0.80 ? "High Confidence" : c >= 0.65 ? "Medium Confidence" : "Low Confidence";
+const ageBadge   = (m) =>
+  m > 120 ? { bg: "var(--red-light)",    color: "var(--red)",    label: `${m}m ⚠` }
+: m > 60  ? { bg: "var(--orange-light)", color: "var(--orange)", label: `${m}m`   }
+: { bg: "var(--gray-200)", color: "var(--gray-600)", label: `${m}m` };
+
+const actionBadgeStyle = (entityType) => {
+  const t = (entityType || "").toUpperCase();
+  if (t === "BILL")    return { bg: "#1e40af", color: "#fff" };
+  if (t === "INVOICE") return { bg: "#6d28d9", color: "#fff" };
+  if (t === "EXPENSE") return { bg: "#0f766e", color: "#fff" };
+  return { bg: "var(--gray-600)", color: "#fff" };
+};
+
+// Get initials from vendor/customer name
+const getInitials = (name) => {
+  if (!name) return "?";
+  return name.split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
+};
+
+// Deterministic pastel background for vendor avatar
+const avatarBg = (name) => {
+  const colors = ["#3b5998","#e07b39","#2e7d32","#7b1fa2","#1565c0","#c62828","#37474f"];
+  if (!name) return colors[0];
+  const idx = name.charCodeAt(0) % colors.length;
+  return colors[idx];
+};
+
+// ── Pill component ─────────────────────────────────────────────────────────────
+const Pill = ({ label, bg, color, style = {} }) => (
+  <span style={{
+    display: "inline-block", padding: "2px 10px", borderRadius: 999,
+    background: bg, color, fontSize: 12, fontWeight: 600, ...style
+  }}>{label}</span>
+);
+
+// ── Vendor avatar circle ───────────────────────────────────────────────────────
+const VendorAvatar = ({ name, size = 36 }) => (
+  <div style={{
+    width: size, height: size, borderRadius: "50%", flexShrink: 0,
+    background: avatarBg(name), color: "#fff",
+    display: "flex", alignItems: "center", justifyContent: "center",
+    fontSize: size * 0.35, fontWeight: 700, letterSpacing: 0.5
+  }}>
+    {getInitials(name)}
+  </div>
+);
+
+// ── Confidence progress bar ────────────────────────────────────────────────────
+const ConfBar = ({ confidence }) => {
+  const pct   = Math.round(confidence * 100);
+  const color = confidence >= 0.80 ? "#1a7a3c" : confidence >= 0.65 ? "#9a6c00" : "#C00000";
+  const label = confLabel(confidence);
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
+        <span style={{ fontSize: 12, color, fontWeight: 700 }}>{label}</span>
+        <span style={{
+          fontSize: 13, fontWeight: 800, color,
+          background: confBg(confidence), padding: "1px 8px", borderRadius: 999
+        }}>{pct}%</span>
+      </div>
+      <div className="conf-bar-track">
+        <div className="conf-bar-fill" style={{ width: `${pct}%`, background: color }} />
+      </div>
+    </div>
+  );
+};
+
+// ── Toast component ────────────────────────────────────────────────────────────
+const Toast = ({ message, type, onDone }) => {
+  const [fading, setFading] = useState(false);
+  useEffect(() => {
+    const t1 = setTimeout(() => setFading(true), 2200);
+    const t2 = setTimeout(() => onDone(), 2700);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, []);
+  return (
+    <div className={`toast ${type}${fading ? " fade-out" : ""}`}>
+      {message}
+    </div>
+  );
+};
+
+// ── Summary card ──────────────────────────────────────────────────────────────
+const SummaryCard = ({ label, value, sub, color }) => (
+  <div style={{
+    background: "#fff", borderRadius: "var(--radius)", padding: "16px 20px",
+    boxShadow: "var(--shadow)", flex: 1, minWidth: 140
+  }}>
+    <div style={{ fontSize: 28, fontWeight: 700, color: color || "var(--blue-dark)" }}>{value}</div>
+    <div style={{ fontSize: 13, fontWeight: 600, color: "var(--gray-900)", marginTop: 2 }}>{label}</div>
+    {sub && <div style={{ fontSize: 11, color: "var(--gray-600)", marginTop: 3 }}>{sub}</div>}
+  </div>
+);
+
+// ── Exception row ──────────────────────────────────────────────────────────────
+const ExceptionRow = ({ exc, onSelect, selected }) => {
+  const age  = ageBadge(exc.age_minutes);
+  const name = exc.vendor || exc.customer || "Unknown";
+  const borderClass =
+    exc.status === "approved" ? "exc-card-approved" :
+    exc.status === "rejected" ? "exc-card-rejected" :
+    "exc-card-pending";
+  return (
+    <tr
+      onClick={() => onSelect(exc)}
+      className={borderClass}
+      style={{
+        cursor: "pointer",
+        background: selected?.id === exc.id ? "var(--blue-light)" : "transparent",
+        borderBottom: "1px solid var(--gray-200)",
+        transition: "background 0.15s",
+      }}
+    >
+      <td style={{ padding: "12px 16px" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <VendorAvatar name={name} size={34} />
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 13 }}>{name}</div>
+            {exc.invoice_number
+              ? <div style={{ fontSize: 11, color: "var(--gray-600)" }}>#{exc.invoice_number}</div>
+              : <div style={{ fontSize: 11, color: "var(--gray-400)" }}>No invoice #</div>
+            }
+          </div>
+        </div>
+      </td>
+      <td style={{ padding: "12px 8px" }}>
+        <Pill label={exc.document_type} bg="var(--blue-light)" color="var(--blue-dark)" />
+      </td>
+      <td style={{ padding: "12px 8px", textAlign: "right", fontWeight: 700, fontSize: 14 }}>
+        ${exc.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+      </td>
+      <td style={{ padding: "12px 8px", minWidth: 110 }}>
+        <ConfBar confidence={exc.confidence} />
+      </td>
+      <td style={{ padding: "12px 8px" }}>
+        <Pill label={age.label} bg={age.bg} color={age.color} />
+      </td>
+      <td style={{ padding: "12px 16px", fontSize: 12, color: "var(--gray-600)", maxWidth: 240 }}>
+        <span style={{
+          display: "-webkit-box", WebkitLineClamp: 2,
+          WebkitBoxOrient: "vertical", overflow: "hidden"
+        }}>
+          {exc.reason}
+        </span>
+      </td>
+    </tr>
+  );
+};
+
+// ── Detail panel ───────────────────────────────────────────────────────────────
+const DetailPanel = ({ exc, onResolve, onToast }) => {
+  const [correction, setCorrection] = useState("");
+  const [resolving, setResolving]   = useState(false);
+  const [resolved, setResolved]     = useState(false);
+
+  const handle = async (resolution) => {
+    if (resolving) return;
+    if (resolution === "corrected" && !correction.trim()) return;
+    setResolving(true);
+    try {
+      const resp = await fetch(`${API_BASE}/api/exceptions/${exc.id}/resolve`, {
+        method: "POST",
+        headers: _authHeaders(),
+        body: JSON.stringify({
+          resolution,
+          resolved_by: "finance@forgepromo.com",
+          correction_notes: correction.trim() || null,
+        }),
+      });
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({}));
+        throw new Error(err.error || `HTTP ${resp.status}`);
+      }
+      if (resolution === "approved") {
+        onToast("✓ Approved — queued for QuickBooks write", "approved");
+      } else if (resolution === "rejected") {
+        onToast("✗ Rejected — excluded from QuickBooks", "rejected");
+      } else {
+        onToast("✎ Correction submitted", "approved");
+      }
+      setResolved(true);
+      setTimeout(() => onResolve(exc.id, resolution), 1200);
+    } catch (err) {
+      alert(
+        `Could not resolve exception: ${err.message}\n\nCheck your API key in ⚙ Settings.`
+      );
+    } finally {
+      setResolving(false);
+    }
+  };
+
+  if (resolved) return (
+    <div style={{ padding: 32, textAlign: "center", color: "var(--green)", fontWeight: 600 }}>
+      ✓ Resolved — removing from queue
+    </div>
+  );
+
+  const payload    = exc.proposed_action?.payload || {};
+  const actionType = exc.proposed_action?.action_type || "CREATE";
+  const entityType = exc.proposed_action?.entity_type || "";
+  const badgeStyle = actionBadgeStyle(entityType);
+  const name       = exc.vendor || exc.customer || "Unknown Party";
+
+  // Two-column document detail grid rows
+  const detailRows = [
+    { label: "Vendor / Customer", value: name },
+    { label: "Invoice #",         value: exc.invoice_number || "N/A" },
+    { label: "Date",              value: exc.document_date },
+    { label: "Amount",            value: `$${exc.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}` },
+    { label: "Document Type",     value: exc.document_type },
+    { label: "Account Suggestion",value: exc.account_suggestion || "—" },
+  ];
+
+  return (
+    <div style={{ overflowY: "auto", height: "100%", padding: "24px 28px 16px" }}>
+
+      {/* Header with avatar */}
+      <div style={{
+        display: "flex", alignItems: "flex-start",
+        justifyContent: "space-between", marginBottom: 20
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <VendorAvatar name={name} size={48} />
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "var(--blue-dark)" }}>{name}</div>
+            <div style={{ fontSize: 13, color: "var(--gray-600)", marginTop: 4 }}>
+              {exc.document_type} · {exc.document_date}
+              {exc.invoice_number ? ` · #${exc.invoice_number}` : ""}
+            </div>
+          </div>
+        </div>
+        <div style={{ textAlign: "right", flexShrink: 0, marginLeft: 12 }}>
+          <div style={{ fontSize: 24, fontWeight: 700 }}>
+            ${exc.amount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+          </div>
+          <span style={{
+            padding: "2px 10px", borderRadius: 999, marginTop: 4, display: "inline-block",
+            background: badgeStyle.bg, color: badgeStyle.color,
+            fontSize: 11, fontWeight: 700, letterSpacing: 0.5
+          }}>
+            {actionType} {entityType}
+          </span>
+        </div>
+      </div>
+
+      {/* Confidence bar */}
+      <div style={{
+        background: "#fff", border: "1px solid var(--gray-200)",
+        borderRadius: "var(--radius)", padding: "12px 16px", marginBottom: 16
+      }}>
+        <div style={{
+          fontSize: 10, fontWeight: 700, color: "var(--gray-600)",
+          textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8
+        }}>Confidence Score</div>
+        <ConfBar confidence={exc.confidence} />
+      </div>
+
+      {/* Document preview placeholder */}
+      <div style={{
+        background: "var(--gray-100)", border: "1.5px dashed var(--gray-400)",
+        borderRadius: "var(--radius)", padding: "18px 20px", marginBottom: 16,
+        display: "flex", alignItems: "center", gap: 14, cursor: "pointer"
+      }} title="PDF Preview (click to view)">
+        <div style={{
+          width: 48, height: 62, background: "var(--gray-200)",
+          borderRadius: 4, border: "1px solid var(--gray-400)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 22, flexShrink: 0
+        }}>📄</div>
+        <div>
+          <div style={{ fontWeight: 600, fontSize: 13, color: "var(--blue-dark)" }}>
+            PDF Preview (click to view)
+          </div>
+          <div style={{ fontSize: 11, color: "var(--gray-600)", marginTop: 2 }}>
+            {exc.document_type} · {exc.invoice_number || "No invoice number"} · {exc.document_date}
+          </div>
+        </div>
+        <div style={{
+          marginLeft: "auto", background: "var(--blue-mid)", color: "#fff",
+          borderRadius: "var(--radius)", padding: "5px 12px", fontSize: 11, fontWeight: 600
+        }}>View</div>
+      </div>
+
+      {/* Document detail grid */}
+      <div style={{ marginBottom: 16 }}>
+        <div style={{
+          fontSize: 10, fontWeight: 700, color: "var(--gray-600)",
+          textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8
+        }}>Document Details</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+          {detailRows.map(({ label, value }) => (
+            <div key={label} style={{
+              background: "#fff", borderRadius: 6, padding: "8px 12px",
+              border: "1px solid var(--gray-200)"
+            }}>
+              <div style={{
+                fontSize: 10, color: "var(--gray-600)",
+                textTransform: "uppercase", letterSpacing: 0.4
+              }}>{label}</div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginTop: 2 }}>{value}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Reason box */}
+      <div style={{
+        background: "var(--orange-light)", border: "1px solid #f0c080",
+        borderRadius: "var(--radius)", padding: "12px 16px", marginBottom: 16
+      }}>
+        <div style={{
+          fontSize: 10, fontWeight: 700, color: "var(--orange)", marginBottom: 4,
+          textTransform: "uppercase", letterSpacing: 0.5
+        }}>Why This Needs Review</div>
+        <div style={{ fontSize: 13 }}>{exc.reason}</div>
+      </div>
+
+      {/* AI Reasoning callout */}
+      <div style={{ marginBottom: 16 }}>
+        <div style={{
+          fontSize: 10, fontWeight: 700, color: "var(--gray-600)",
+          textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8
+        }}>BookBot Reasoning</div>
+        <div style={{
+          background: "var(--gray-100)",
+          border: "1px solid var(--gray-200)",
+          borderRadius: "var(--radius)", padding: "14px 16px",
+          display: "flex", gap: 12, alignItems: "flex-start"
+        }}>
+          <span style={{ fontSize: 22, flexShrink: 0, lineHeight: 1.4 }}>🤖</span>
+          <div style={{ fontSize: 13, lineHeight: 1.7, color: "var(--gray-900)" }}>
+            {exc.reasoning}
+          </div>
+        </div>
+      </div>
+
+      {/* Correction field */}
+      <div style={{ marginBottom: 18 }}>
+        <div style={{
+          fontSize: 10, fontWeight: 700, color: "var(--gray-600)",
+          textTransform: "uppercase", letterSpacing: 0.5, marginBottom: 8
+        }}>
+          Correction Notes (required to use Override button)
+        </div>
+        <textarea
+          value={correction}
+          onChange={e => setCorrection(e.target.value)}
+          placeholder="e.g. Correct vendor is 'Stouse Inc.' (QBO ID 112). Use account 'Office Supplies - General'."
+          style={{
+            width: "100%", minHeight: 72, borderRadius: "var(--radius)",
+            border: "1px solid var(--gray-400)", padding: "10px 12px",
+            fontSize: 13, resize: "vertical", lineHeight: 1.5
+          }}
+        />
+      </div>
+
+      {/* Action buttons */}
+      <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+        <button
+          onClick={() => handle("approved")}
+          disabled={resolving}
+          style={{
+            flex: 1, padding: "12px 0", borderRadius: "var(--radius)",
+            background: resolving ? "var(--gray-400)" : "#1a7a3c",
+            color: "#fff", fontWeight: 700, fontSize: 14,
+            transition: "background 0.15s", display: "flex",
+            alignItems: "center", justifyContent: "center", gap: 6
+          }}
+        >
+          {resolving ? "Processing…" : <><span style={{ fontSize: 16 }}>✓</span> Approve</>}
+        </button>
+        <button
+          onClick={() => handle("corrected")}
+          disabled={resolving || !correction.trim()}
+          style={{
+            flex: 1, padding: "12px 0", borderRadius: "var(--radius)",
+            background: resolving || !correction.trim() ? "var(--gray-400)" : "#4b6cb7",
+            color: "#fff", fontWeight: 700, fontSize: 14,
+            transition: "background 0.15s"
+          }}
+        >
+          ✎ Override
+        </button>
+        <button
+          onClick={() => handle("rejected")}
+          disabled={resolving}
+          style={{
+            flex: 1, padding: "12px 0", borderRadius: "var(--radius)",
+            background: resolving ? "var(--gray-400)" : "var(--red)",
+            color: "#fff", fontWeight: 700, fontSize: 14,
+            transition: "background 0.15s", display: "flex",
+            alignItems: "center", justifyContent: "center", gap: 6
+          }}
+        >
+          {resolving ? "" : <><span style={{ fontSize: 16 }}>✗</span> Reject</>}
+        </button>
+      </div>
+
+      {/* Keyboard shortcut hint */}
+      <div style={{
+        borderTop: "1px solid var(--gray-200)", paddingTop: 10,
+        fontSize: 11, color: "var(--gray-400)", textAlign: "center"
+      }}>
+        Press <strong>A</strong> to approve &nbsp;·&nbsp; <strong>R</strong> to reject
+      </div>
+    </div>
+  );
+};
+
+// ── API key settings modal ─────────────────────────────────────────────────────
+const SettingsModal = ({ onClose, apiStatus }) => {
+  const [key, setKey] = useState(localStorage.getItem("bookbot_func_key") || "");
+  const save = () => {
+    if (key.trim()) localStorage.setItem("bookbot_func_key", key.trim());
+    else localStorage.removeItem("bookbot_func_key");
+    onClose();
+  };
+
+  const dotColor  = apiStatus === "connected" ? "#22c55e" : "#f59e0b";
+  const dotLabel  = apiStatus === "connected" ? "Connected to API" : "Demo mode (mock data)";
+
+  return (
+    <div style={{
+      position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)",
+      zIndex: 9999, display: "flex", alignItems: "center", justifyContent: "center"
+    }} onClick={onClose}>
+      <div style={{
+        background: "#fff", borderRadius: "var(--radius)", padding: 28, width: 460,
+        boxShadow: "0 8px 32px rgba(0,0,0,0.18)"
+      }} onClick={e => e.stopPropagation()}>
+        <div style={{
+          fontSize: 16, fontWeight: 700, marginBottom: 16, color: "var(--blue-dark)"
+        }}>
+          ⚙ API Settings
+        </div>
+
+        {/* API status indicator */}
+        <div style={{
+          display: "flex", alignItems: "center", gap: 8,
+          background: "var(--gray-100)", borderRadius: "var(--radius)",
+          padding: "8px 14px", marginBottom: 16
+        }}>
+          <div style={{
+            width: 10, height: 10, borderRadius: "50%", background: dotColor, flexShrink: 0
+          }} />
+          <span style={{ fontSize: 13, fontWeight: 600 }}>{dotLabel}</span>
+        </div>
+
+        <div style={{ fontSize: 13, color: "var(--gray-600)", marginBottom: 8 }}>
+          Azure Functions key for the BookBot exception API.
+          Find it in the Azure portal under <em>Function App &rarr; App keys</em>.
+        </div>
+        <input
+          type="password"
+          value={key}
+          onChange={e => setKey(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && save()}
+          placeholder="Paste function key here…"
+          autoFocus
+          style={{
+            width: "100%", padding: "9px 12px", borderRadius: "var(--radius)",
+            border: "1px solid var(--gray-400)", fontSize: 13, marginBottom: 12,
+          }}
+        />
+        <div style={{ fontSize: 11, color: "var(--gray-600)", marginBottom: 16 }}>
+          API endpoint: <code style={{ fontSize: 11 }}>{API_BASE}</code>
+        </div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+          <button onClick={onClose} style={{
+            padding: "8px 18px", borderRadius: "var(--radius)",
+            background: "var(--gray-200)", color: "var(--gray-900)",
+            fontWeight: 600, fontSize: 13
+          }}>Cancel</button>
+          <button onClick={save} style={{
+            padding: "8px 18px", borderRadius: "var(--radius)",
+            background: "var(--navy)", color: "#fff", fontWeight: 600, fontSize: 13
+          }}>Save</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ── Main App ───────────────────────────────────────────────────────────────────
+function App() {
+  const [exceptions,   setExceptions]   = useState([]);
+  const [loading,      setLoading]      = useState(true);
+  const [loadError,    setLoadError]    = useState(null);
+  const [selected,     setSelected]     = useState(null);
+  const [filter,       setFilter]       = useState("all");
+  const [search,       setSearch]       = useState("");
+  const [showSettings, setShowSettings] = useState(false);
+  const [apiStatus,    setApiStatus]    = useState("demo"); // "connected" | "demo"
+  const [toast,        setToast]        = useState(null);  // { message, type }
+  // Counters for today's session (demo purposes)
+  const [approvedToday, setApprovedToday] = useState(2);
+  const [rejectedToday, setRejectedToday] = useState(1);
+
+  const fetchExceptions = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const resp = await fetch(`${API_BASE}/api/exceptions`, { headers: _authHeaders() });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      setExceptions(Array.isArray(data) ? data : (data.exceptions || []));
+      setApiStatus("connected");
+    } catch (err) {
+      console.warn("BookBot API unreachable, using mock data:", err.message);
+      setExceptions(MOCK_EXCEPTIONS);
+      setApiStatus("demo");
+      setLoadError(`Live data unavailable (${err.message}) — showing demo data.`);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchExceptions(); }, [fetchExceptions]);
+
+  // Keyboard shortcut handler
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!selected) return;
+      if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT") return;
+      if (e.key === "a" || e.key === "A") {
+        // trigger approve — fire the same flow as button click
+        document.getElementById("btn-approve")?.click();
+      } else if (e.key === "r" || e.key === "R") {
+        document.getElementById("btn-reject")?.click();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [selected]);
+
+  const showToast = (message, type) => {
+    setToast({ message, type });
+  };
+
+  const handleResolve = (id, resolution) => {
+    setExceptions(prev => prev.filter(e => e.id !== id));
+    setSelected(prev => prev?.id === id ? null : prev);
+    if (resolution === "approved") setApprovedToday(n => n + 1);
+    if (resolution === "rejected") setRejectedToday(n => n + 1);
+  };
+
+  const filtered = exceptions.filter(e => {
+    const matchSearch = !search || (
+      (e.vendor || e.customer || "").toLowerCase().includes(search.toLowerCase()) ||
+      (e.invoice_number || "").toLowerCase().includes(search.toLowerCase())
+    );
+    const matchFilter =
+      filter === "all"            ? true :
+      filter === "high_value"     ? e.amount >= 5000 :
+      filter === "low_confidence" ? e.confidence < 0.65 :
+      filter === "urgent"         ? e.age_minutes >= 120 : true;
+    return matchSearch && matchFilter;
+  });
+
+  const urgent   = exceptions.filter(e => e.age_minutes >= 120).length;
+  const avgConf  = exceptions.length
+    ? (exceptions.reduce((s, e) => s + e.confidence, 0) / exceptions.length * 100).toFixed(0)
+    : 0;
+  const totalAmt = exceptions.reduce((s, e) => s + e.amount, 0);
+  const pending  = exceptions.length;
+
+  // Status bar dot
+  const apiDotColor = apiStatus === "connected" ? "#22c55e" : "#f59e0b";
+  const apiDotLabel = apiStatus === "connected" ? "Connected to API" : "Demo mode (mock data)";
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+
+      {/* Toast */}
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onDone={() => setToast(null)}
+        />
+      )}
+
+      {/* ── Header ── */}
+      <header style={{
+        background: "var(--navy)", color: "#fff",
+        padding: "0 24px", height: 60, display: "flex", alignItems: "center",
+        justifyContent: "space-between", flexShrink: 0,
+        boxShadow: "0 2px 12px rgba(0,0,0,0.3)"
+      }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div>
+            <div style={{ fontSize: 20, fontWeight: 800, letterSpacing: -0.3 }}>
+              📒 BookBot
+            </div>
+            <div style={{ fontSize: 11, opacity: 0.65, marginTop: -2, letterSpacing: 0.3 }}>
+              Exception Review · Forge Promo Finance
+            </div>
+          </div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: 13 }}>
+          {urgent > 0 && (
+            <span style={{
+              background: "var(--red)", color: "#fff", borderRadius: 999,
+              padding: "2px 10px", fontWeight: 700, fontSize: 12
+            }}>
+              {urgent} URGENT
+            </span>
+          )}
+          {/* API connectivity dot */}
+          <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+            <div style={{
+              width: 9, height: 9, borderRadius: "50%", background: apiDotColor, flexShrink: 0,
+              boxShadow: `0 0 6px ${apiDotColor}`
+            }} />
+            <span style={{ opacity: 0.8 }}>{apiDotLabel}</span>
+          </div>
+          <button
+            onClick={fetchExceptions}
+            disabled={loading}
+            title="Refresh exceptions from API"
+            style={{
+              background: "rgba(255,255,255,0.15)", border: "none", color: "#fff",
+              borderRadius: "var(--radius)", padding: "5px 12px", fontSize: 12,
+              fontWeight: 600, cursor: loading ? "default" : "pointer",
+              opacity: loading ? 0.6 : 1
+            }}
+          >{loading ? "Loading…" : "↻ Refresh"}</button>
+          <button
+            onClick={() => setShowSettings(true)}
+            title="API settings"
+            style={{
+              background: "rgba(255,255,255,0.15)", border: "none", color: "#fff",
+              borderRadius: "var(--radius)", padding: "5px 10px", fontSize: 14, cursor: "pointer"
+            }}
+          >⚙</button>
+          <span style={{ opacity: 0.75, fontSize: 12 }}>finance@forgepromo.com</span>
+        </div>
+      </header>
+
+      {/* ── Status bar ── */}
+      <div style={{
+        background: "#fff", borderBottom: "1px solid var(--gray-200)",
+        padding: "8px 24px", display: "flex", alignItems: "center", gap: 24,
+        flexShrink: 0, fontSize: 13
+      }}>
+        <span>
+          <strong style={{ color: "var(--blue-dark)" }}>{pending}</strong>
+          <span style={{ color: "var(--gray-600)", marginLeft: 4 }}>pending</span>
+        </span>
+        <span style={{ color: "var(--gray-400)" }}>·</span>
+        <span>
+          <strong style={{ color: "var(--green)" }}>{approvedToday}</strong>
+          <span style={{ color: "var(--gray-600)", marginLeft: 4 }}>approved today</span>
+        </span>
+        <span style={{ color: "var(--gray-400)" }}>·</span>
+        <span>
+          <strong style={{ color: "var(--red)" }}>{rejectedToday}</strong>
+          <span style={{ color: "var(--gray-600)", marginLeft: 4 }}>rejected today</span>
+        </span>
+      </div>
+
+      {/* ── Error / demo-mode banner ── */}
+      {loadError && (
+        <div style={{
+          background: "#fffbeb", borderBottom: "1px solid #fde68a",
+          padding: "5px 24px", fontSize: 11, color: "#92400e",
+          display: "flex", alignItems: "center", gap: 10, flexShrink: 0
+        }}>
+          <span style={{ opacity: 0.7 }}>⚠ {loadError}</span>
+          <button onClick={() => setShowSettings(true)} style={{
+            background: "none", border: "none", color: "#92400e", fontWeight: 700,
+            fontSize: 11, cursor: "pointer", textDecoration: "underline", padding: 0
+          }}>Configure API key →</button>
+        </div>
+      )}
+
+      {showSettings && (
+        <SettingsModal
+          onClose={() => setShowSettings(false)}
+          apiStatus={apiStatus}
+        />
+      )}
+
+      {/* ── Summary bar ── */}
+      <div style={{
+        background: "#fff", borderBottom: "1px solid var(--gray-200)",
+        padding: "16px 24px", display: "flex", gap: 16, flexShrink: 0
+      }}>
+        <SummaryCard
+          label="Pending Review" value={pending}
+          sub="exceptions in queue" color="var(--blue-dark)"
+        />
+        <SummaryCard
+          label="Urgent (>2 hrs)" value={urgent}
+          sub="need immediate action"
+          color={urgent > 0 ? "var(--red)" : "var(--green)"}
+        />
+        <SummaryCard
+          label="Avg Confidence" value={`${avgConf}%`}
+          sub="across pending items" color="var(--blue-mid)"
+        />
+        <SummaryCard
+          label="Total Value" value={`$${(totalAmt / 1000).toFixed(1)}k`}
+          sub="pending in queue" color="var(--gray-900)"
+        />
+      </div>
+
+      {/* ── Main content ── */}
+      <div style={{ display: "flex", flex: 1, overflow: "hidden" }}>
+
+        {/* Left: exception list */}
+        <div style={{
+          width: selected ? "56%" : "100%", display: "flex", flexDirection: "column",
+          borderRight: selected ? "1px solid var(--gray-200)" : "none",
+          transition: "width 0.2s", overflow: "hidden"
+        }}>
+          {/* Filters + search */}
+          <div style={{
+            padding: "12px 16px", background: "#fff",
+            borderBottom: "1px solid var(--gray-200)",
+            display: "flex", gap: 10, alignItems: "center"
+          }}>
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="Search vendor, invoice #…"
+              style={{
+                flex: 1, padding: "7px 12px", borderRadius: "var(--radius)",
+                border: "1px solid var(--gray-400)", fontSize: 13
+              }}
+            />
+            {["all", "high_value", "low_confidence", "urgent"].map(f => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                style={{
+                  padding: "6px 14px", borderRadius: 999, fontSize: 12, fontWeight: 600,
+                  background: filter === f ? "var(--navy)" : "var(--gray-200)",
+                  color: filter === f ? "#fff" : "var(--gray-600)",
+                  transition: "all 0.15s"
+                }}
+              >
+                {f === "all"            ? "All"
+                : f === "high_value"    ? "High Value"
+                : f === "low_confidence"? "Low Conf."
+                : "Urgent"}
+              </button>
+            ))}
+          </div>
+
+          {/* Table */}
+          <div style={{ overflowY: "auto", flex: 1 }}>
+            {filtered.length === 0 ? (
+              <div style={{ padding: 40, textAlign: "center", color: "var(--gray-600)" }}>
+                <div style={{ fontSize: 40, marginBottom: 12 }}>✓</div>
+                <div style={{ fontWeight: 600 }}>No exceptions match this filter</div>
+              </div>
+            ) : (
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
+                <thead>
+                  <tr style={{
+                    background: "var(--navy)", color: "#fff",
+                    fontSize: 11, textTransform: "uppercase", letterSpacing: 0.5
+                  }}>
+                    {["Vendor / Customer","Type","Amount","Confidence","Age","Reason"].map(h => (
+                      <th key={h} style={{
+                        padding: "10px 16px", textAlign: "left", fontWeight: 600
+                      }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map(exc => (
+                    <ExceptionRow
+                      key={exc.id}
+                      exc={exc}
+                      onSelect={setSelected}
+                      selected={selected}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+
+        {/* Right: detail panel */}
+        {selected && (
+          <div style={{
+            flex: 1, background: "#fff",
+            display: "flex", flexDirection: "column", overflow: "hidden"
+          }}>
+            <div style={{
+              padding: "12px 20px", background: "var(--blue-light)",
+              borderBottom: "1px solid var(--gray-200)",
+              display: "flex", justifyContent: "space-between",
+              alignItems: "center", flexShrink: 0
+            }}>
+              <span style={{ fontWeight: 700, color: "var(--blue-dark)", fontSize: 14 }}>
+                Exception Detail
+              </span>
+              <button
+                onClick={() => setSelected(null)}
+                style={{
+                  background: "none", color: "var(--gray-600)", fontSize: 18, padding: "0 4px"
+                }}
+              >×</button>
+            </div>
+            <div style={{ flex: 1, overflow: "hidden" }}>
+              <DetailPanel
+                exc={selected}
+                onResolve={handleResolve}
+                onToast={showToast}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* ── Fixed bottom banner ── */}
+      <div style={{
+        position: "fixed", bottom: 0, left: 0, right: 0,
+        background: "var(--navy)", color: "rgba(255,255,255,0.75)",
+        fontSize: 11, padding: "5px 20px",
+        display: "flex", justifyContent: "center", alignItems: "center", gap: 8,
+        borderTop: "1px solid rgba(255,255,255,0.1)", zIndex: 1000
+      }}>
+        <span style={{
+          background: "rgba(255,255,255,0.12)", borderRadius: 999,
+          padding: "2px 14px", fontSize: 11, fontWeight: 600, letterSpacing: 0.3
+        }}>
+          BookBot v0.2 &nbsp;·&nbsp; Demo Mode &nbsp;·&nbsp;
+          {pending} pending exceptions &nbsp;·&nbsp;
+          Event-driven scale-to-zero architecture
+        </span>
+      </div>
+
+      {/* spacer so content isn't hidden behind fixed footer */}
+      <div style={{ height: 30, flexShrink: 0, background: "#fff",
+        borderTop: "1px solid var(--gray-200)" }} />
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>

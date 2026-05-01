@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "env": { "value": "prod" },
+    "namingPrefix": { "value": "forgepromo" },
+    "deployApps": { "value": true },
+    "batchDryRun": { "value": false },
+    "orchestratorCron": { "value": "0 13,15,17,19,21 * * 1-5" },
+    "batchDurationMinutes": { "value": 90 },
+    "batchMaxTasks": { "value": 500 },
+    "keyVaultAllowedIpRules": { "value": ["162.154.54.247/32"] }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "HTTP trigger: POST /api/exceptions/{exception_id}/resolve — records human decision and optionally queues QBO write.",
+  "scriptFile": "../exceptions_api.py",
+  "entryPoint": "resolve_exception_http",
+  "bindings": [
+    {
+      "authLevel": "anonymous",
+      "type": "httpTrigger",
+      "direction": "in",
+      "name": "req",
+      "methods": ["post", "options"],
+      "route": "exceptions/{exception_id}/resolve"
+    },
+    {
+      "type": "http",
+      "direction": "out",
+      "name": "$return"
+    }
+  ]
+}

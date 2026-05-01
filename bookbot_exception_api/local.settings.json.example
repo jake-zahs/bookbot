@@ -1,0 +1,29 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "FUNCTIONS_WORKER_RUNTIME": "python",
+    "FUNCTIONS_WORKER_RUNTIME_VERSION": "3.11",
+
+    "_comment_service_bus": "Use a real SB connection string for local dev (get from Azure portal → SB namespace → Shared access policies → RootManageSharedAccessKey)",
+    "BOOKBOT_SERVICE_BUS_CONNECTION": "Endpoint=sb://sb-bookbot-XXXX.servicebus.windows.net/;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=XXXX",
+    "BOOKBOT_EXCEPTIONS_QUEUE_NAME": "bookbot-exceptions",
+
+    "_comment_postgres": "Point at the Azure Postgres (must be running). Use your Entra UPN as user; password is a token obtained via 'az account get-access-token --resource-type oss-rdbms'.",
+    "BOOKBOT_AZURE_POSTGRES_HOST": "psql-bookbot-XXXX.postgres.database.azure.com",
+    "BOOKBOT_AZURE_POSTGRES_DB": "bookbot",
+    "BOOKBOT_AZURE_POSTGRES_USER": "yourname@forgepromo.com",
+    "BOOKBOT_POSTGRES_PASSWORD": "PASTE_ENTRA_TOKEN_HERE",
+
+    "_comment_azure_sb_for_qbo_publish": "Same namespace used to publish resolved actions to bookbot-qbo-actions queue",
+    "BOOKBOT_AZURE_SERVICE_BUS_NAMESPACE": "sb-bookbot-XXXX.servicebus.windows.net",
+
+    "_comment_app_insights": "Optional — leave blank to suppress telemetry locally",
+    "APPLICATIONINSIGHTS_CONNECTION_STRING": ""
+  },
+  "Host": {
+    "LocalHttpPort": 7072,
+    "CORS": "*",
+    "CORSCredentials": false
+  }
+}

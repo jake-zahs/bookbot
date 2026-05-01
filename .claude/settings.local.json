@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wsl bash *)",
+      "Read(//c/Users/Jake/AppData/Roaming/Claude/local-agent-mode-sessions/skills-plugin/69036a3b-cf9c-41e5-afe6-d97a71d6fad2/418ddee0-b78e-44b6-a9c0-b913efb33405/skills/docx/**)",
+      "Bash(python scripts/office/unpack.py \"C:\\\\Users\\\\Jake\\\\OneDrive - forgepromo com\\\\IT\\\\Master_Prompt_Workflow.docx\" unpacked_master/)",
+      "Bash(pip install *)",
+      "Bash(pandoc unpacked_master/word/document.xml -f docx -t markdown)",
+      "Bash(python -c ' *)"
+    ]
+  }
+}

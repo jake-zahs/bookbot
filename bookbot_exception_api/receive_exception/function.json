@@ -1,0 +1,15 @@
+{
+  "_comment": "Service Bus trigger: reads from bookbot-exceptions queue and persists each exception to Postgres.",
+  "scriptFile": "../exceptions_api.py",
+  "entryPoint": "receive_exception_sb",
+  "bindings": [
+    {
+      "type": "serviceBusTrigger",
+      "direction": "in",
+      "name": "msg",
+      "queueName": "%BOOKBOT_EXCEPTIONS_QUEUE_NAME%",
+      "connection": "BOOKBOT_SERVICE_BUS_CONNECTION",
+      "isSessionsEnabled": false
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "_comment": "Mocks the two Graph payloads bookbot_ingestion/outlook_trigger.py touches: `notification` is the body of the POST to /api/ingest/outlook (Graph change-notification webhook). `message` and `attachments` are the GET responses the trigger then fetches from https://graph.microsoft.com/v1.0/{resource}. Use `message.from.emailAddress.address` to verify allowlist behaviour.",
+  "notification": {
+    "value": [
+      {
+        "subscriptionId": "11111111-2222-3333-4444-555555555555",
+        "subscriptionExpirationDateTime": "2026-05-05T00:00:00Z",
+        "changeType": "created",
+        "resource": "Users/AAMkAGE1MWNkM2VkLTk5N2YtNDlj/Messages/AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_edge",
+        "resourceData": {
+          "@odata.type": "#Microsoft.Graph.Message",
+          "@odata.id": "Users/AAMkAGE1MWNkM2VkLTk5N2YtNDlj/Messages/AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_edge",
+          "id": "AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_edge"
+        },
+        "clientState": "REPLACE_WITH_BOOKBOT_GRAPH_CLIENT_STATE",
+        "tenantId": "00000000-0000-0000-0000-000000000000"
+      }
+    ]
+  },
+  "message": {
+    "id": "AAMkAGI2OWY2MDk1LWMyZGQtNDk1NS04ZmZj_edge",
+    "subject": "Following up on last week's quote - call me",
+    "from": {
+      "emailAddress": {
+        "name": "Vendor Billing",
+        "address": "vendor-billing@example.com"
+      }
+    },
+    "toRecipients": [
+      {
+        "emailAddress": {
+          "name": "BookBot Inbox",
+          "address": "bookbot-inbox@forgepromo.com"
+        }
+      }
+    ],
+    "hasAttachments": false,
+    "receivedDateTime": "2026-04-28T14:02:11Z",
+    "internetMessageHeaders": [
+      {
+        "name": "Authentication-Results",
+        "value": "spf=pass; dkim=pass"
+      }
+    ]
+  },
+  "attachments": {
+    "value": []
+  }
+}
